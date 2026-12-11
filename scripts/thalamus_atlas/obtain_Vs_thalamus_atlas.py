@@ -34,13 +34,13 @@ def get_Vs(subj =['sub-01'], dataset = 'Language', session = 'ses-localizerfm', 
         
         Vs_avg = Vs/ parcel_weight_sums_subj  
         
-        #pt.save(Vs_avg,f"{wk_dir}/V_matrices/V_{map_type}_{subj}_unnorm.pt")
+        #pt.save(Vs_avg,f"{wk_dir}/V_matrices/V_{map_type}_{sub}_unnorm.pt")
         
         col_norms = np.linalg.norm(Vs_avg, axis=0)
         col_norms[col_norms == 0] = 1
         Vs_subj_normalized = Vs_avg / col_norms
         
-        pt.save(Vs_subj_normalized,f"{wk_dir}/V_matrices_{dataset}/V_CondHalf_{sub}_{session}_{map_type}_norm.pt")
+        pt.save(Vs_subj_normalized,f"{wk_dir}/V_matrices_{dataset}_ses1/V_CondHalf_{sub}_{session}_{map_type}_norm.pt")
 
 def get_Vs_from_data(data, map_file):
     atlas, _ = am.get_atlas('MNISymThalamus1')
@@ -67,11 +67,10 @@ def get_Vs_from_data(data, map_file):
 
 if __name__ == '__main__':
 
-    Vs = get_Vs(subj = ['sub-01', 'sub-02','sub-03', 'sub-04', 'sub-06', 'sub-07', 'sub-08', 'sub-09', 'sub-10', 
-                        'sub-12', 'sub-13', 'sub-14', 'sub-15', 'sub-16', 'sub-17', 'sub-18', 'sub-19'], 
-                dataset = 'Language', 
-                session = 'ses-localizerfm',
-                map_file_template= f"{wk_dir}/107_group_mean_thalamus_prob_map.nii.gz",
-                map_type='group')
+    Vs = get_Vs(subj = ['sub-30', 'sub-31'], 
+                dataset = 'MDTB', 
+                session = 'ses-s1',
+                #map_file_template= f"{wk_dir}/107_group_mean_thalamus_prob_map.nii.gz",
+                map_type='subj')
     
     #for running the group map, just add map_file_template="{wk_dir}/67_group_mean_thalamus_prob_map.nii.gz" 

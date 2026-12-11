@@ -20,12 +20,14 @@ plt.style.use('default')
 
 base_dir = '/Volumes/diedrichsen_data$/data/FunctionalFusion_new'
 wk_dir = '/Volumes/diedrichsen_data$/data/Cerebellum/Pontine7T/freesurfer_thalamus'
-dataset, session = 'Language', 'ses-localizerfm'
-subs = ['sub-01', 'sub-02', 'sub-03', 'sub-04', 'sub-06', 'sub-07', 'sub-08', 'sub-09', 'sub-10',
-        'sub-12', 'sub-13', 'sub-14', 'sub-15', 'sub-16', 'sub-17', 'sub-18', 'sub-19']
+dataset, session = 'MDTB', 'ses-s2'
+
+subs = ['sub-02','sub-03','sub-04','sub-06','sub-08','sub-09','sub-10','sub-12',
+        'sub-14','sub-15','sub-17','sub-18','sub-19','sub-20','sub-21','sub-22',
+        'sub-24','sub-25','sub-26','sub-27','sub-28','sub-30','sub-31'] 
 
 #subs = ['sub-01']
- 
+
 group_map_file = f'{wk_dir}/107_group_mean_thalamus_prob_map.nii.gz'
 subj_map_template = '{wk_dir}/{dataset}_pseg/{sub}/{sub}_4d_thalamus_prob_map.nii.gz'
 
@@ -49,11 +51,16 @@ def hard_labels(map_file, xyz):
     return labels, inside
 
 # dcbc
+curves = [] #for distance vs correlation plots
 rows = []
 for sub in subs:
     data, info, _ = ds.get_dataset(base_dir, dataset, atlas='MNISymThalamus1', sess=session,
                                    subj=[sub], type='CondHalf')
-    Y = data[0]                                                   
+    info = info.reset_index(drop=True)
+    halves = np.unique(info.half)
+    shared = set(info.cond_code[info.half == halves[0]]) & set(info.cond_code[info.half == halves[1]])
+    use = info.cond_code.isin(shared).values        # drops conditions present in only one half
+    Y = data[0][use]                                                    
     assert Y.shape[1] == xyz.shape[1], (Y.shape, xyz.shape)
 
     lab_g, in_g = hard_labels(group_map_file, xyz)
@@ -76,12 +83,51 @@ for sub in subs:
                             dist=dist, func=func.T, backend=backend)
         rows.append({'subj_id': sub, 'atlas': name, 'dcbc': float(D['DCBC']),
                      'n_voxels': int(keep.sum()), 'n_parcels': len(np.unique(lab[keep]))})
+        curves.append({'subj_id': sub, 'atlas': name,
+                       'within':    np.asarray(D['corr_within']).ravel(),
+                       'between':   np.asarray(D['corr_between']).ravel(),
+                       'n_within':  np.asarray(D['num_within']).ravel(),
+                       'n_between': np.asarray(D['num_between']).ravel()})
     print(sub, 'voxels:', keep.sum(), ' DCBC group / individual:',
           round(rows[-2]['dcbc'], 4), round(rows[-1]['dcbc'], 4))
 
 R = pd.DataFrame(rows)
+
+#for correlation vs distance curves
+
+bins = (np.arange(len(curves[0]['within'])) + 0.5) * bin_width     # bin centres in mm
+
+fig, axes = plt.subplots(1, 3, figsize=(14, 4))
+for ax, a in zip(axes[:2], ['group', 'individual']):
+    C = [c for c in curves if c['atlas'] == a]
+    for c in C:                                                    # thin lines: individual subjects
+        ax.plot(bins, c['within'], color='#0072B2', alpha=0.25, lw=0.8)
+        ax.plot(bins, c['between'], color='#D55E00', alpha=0.25, lw=0.8)
+    ax.plot(bins, np.nanmean([c['within'] for c in C], axis=0), color='#0072B2', lw=2.5, label='within parcel')
+    ax.plot(bins, np.nanmean([c['between'] for c in C], axis=0), color='#D55E00', lw=2.5, label='between parcels')
+    ax.set_title(f'{a} anatomical map')
+    ax.set_xlabel('distance (mm)')
+    ax.set_ylabel('mean correlation')
+    ax.legend(frameon=False)
+
+# number of voxel pairs per bin (averaged over subjects), to see how much each bin counts
+for a, ls in [('group', '-'), ('individual', '--')]:
+    C = [c for c in curves if c['atlas'] == a]
+    axes[2].plot(bins, np.nanmean([c['n_within'] for c in C], axis=0), color='#0072B2', ls=ls, label=f'within ({a})')
+    axes[2].plot(bins, np.nanmean([c['n_between'] for c in C], axis=0), color='#D55E00', ls=ls, label=f'between ({a})')
+axes[2].set_yscale('log')
+axes[2].set_xlabel('distance (mm)')
+axes[2].set_ylabel('number of voxel pairs')
+axes[2].legend(frameon=False, fontsize=8)
+
+fig.suptitle(f'{dataset}: correlation vs distance')
+plt.tight_layout()
+plt.show()
+
+#end 
+
 print(R)
-R.to_csv('dcbc_thalamus.tsv', sep='\t', index=False)             
+R.to_csv('dcbc_thalamus_MDTB_ses2.tsv', sep='\t', index=False)
 
 # stats
 W = R.pivot(index='subj_id', columns='atlas', values='dcbc')
