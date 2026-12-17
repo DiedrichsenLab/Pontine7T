@@ -27,7 +27,7 @@ base_dir = '/Volumes/diedrichsen_data$/data/FunctionalFusion_new'
 
 def get_group_atlas(wk_dir = wk_dir, atlas_name = 'MNISymThalamus1', roi = 'thalamus'):
     atlas, _ = am.get_atlas(atlas_name)
-    atlas_group = np.load(f"{wk_dir}/Prob_{roi}.npy")
+    atlas_group = np.load(f"{wk_dir}/Prob_func_{roi}_K25.npy")
 
     ar_model = ar.build_arrangement_model(atlas_group, prior_type='prob', atlas=atlas)
 
